@@ -3,25 +3,25 @@ import PackageDescription
 
 let circuiteFoundationDependency: Package.Dependency = .package(
     url: "https://github.com/1amageek/CircuiteFoundation.git",
-    revision: "ae88104c556f5802819713ed741f5b2fffffc2d9"
+    exact: "26.1021.1"
 )
 
 let logicDesignDependency: Package.Dependency = .package(
     url: "https://github.com/1amageek/LogicDesign.git",
-    revision: "d13cebf1454e124a352f87186a22a70ef47d99a5"
+    revision: "9fbffcb1dfbf37517dfc05aa0f37f53c6a5e7659"
 )
 
 let timingEngineDependency: Package.Dependency = .package(url: "https://github.com/1amageek/TimingEngine.git",
-    revision: "1e16c86c6e6240922f7e38315b5cd2fadf2643f8"
+    revision: "bbca740b65543c2a8c0737317e6dd1c258d18ee4"
 )
 
 let toolQualificationDependency: Package.Dependency = .package(
     url: "https://github.com/1amageek/ToolQualification.git",
-    revision: "7a69d2ba4e3c4c2262478312f9217de4293a7ab7"
+    exact: "26.1021.1"
 )
 
 let logicEngineDependency: Package.Dependency = .package(url: "https://github.com/1amageek/LogicEngine.git",
-    revision: "6ede6b030f4686215934ede89a3364692b167e61"
+    revision: "1da6db83737c7147a4a16185d2feda5758de1026"
 )
 
 let package = Package(
@@ -51,18 +51,22 @@ let package = Package(
                 .product(name: "CircuiteFoundationCrypto", package: "CircuiteFoundation"),
                 .product(name: "CircuiteFoundationFileSystem", package: "CircuiteFoundation"),
                 .product(name: "LogicIR", package: "LogicDesign"),
+                .product(name: "LogicDesignSerialization", package: "LogicDesign"),
                 .product(name: "PowerIntent", package: "LogicDesign"),
-                .product(name: "SystemVerilogFrontend", package: "LogicDesign"),
+                .product(name: "LogicDesign", package: "LogicDesign"),
                 .product(name: "TimingCore", package: "TimingEngine")
-            ]
+            ],
+            exclude: ["DESIGN.md", "ConstraintContext/DESIGN.md"]
         ),
         .target(
             name: "RTLLint",
-            dependencies: ["RTLVerificationCore"]
+            dependencies: ["RTLVerificationCore"],
+            exclude: ["DESIGN.md"]
         ),
         .target(
             name: "CDCAnalysis",
-            dependencies: ["RTLVerificationCore"]
+            dependencies: ["RTLVerificationCore"],
+            exclude: ["DESIGN.md"]
         ),
         .target(
             name: "RDCAnalysis",
@@ -71,11 +75,12 @@ let package = Package(
         .target(
             name: "FormalEquivalence",
             dependencies: [
+                .product(name: "LogicEngineRuntime", package: "LogicEngine"),
                 "RTLVerificationCore",
                 .product(name: "LogicEngineCore", package: "LogicEngine"),
-                .product(name: "LogicLowering", package: "LogicEngine"),
                 .product(name: "LogicIR", package: "LogicDesign"),
-            ]
+                .product(name: "LogicDesignSerialization", package: "LogicDesign"),
+            ], exclude: ["DESIGN.md", "ActualCellProof/DESIGN.md"]
         ),
         .target(
             name: "RTLVerificationEngine",
@@ -86,9 +91,16 @@ let package = Package(
             dependencies: [
                 "RTLVerificationEngine",
                 "RTLVerificationCore",
+                "FormalEquivalence",
+                .product(name: "LogicEngineCore", package: "LogicEngine"),
+                .product(name: "CircuiteFoundation", package: "CircuiteFoundation"),
+                .product(name: "CircuiteFoundationCrypto", package: "CircuiteFoundation"),
+                .product(name: "CircuiteFoundationFileSystem", package: "CircuiteFoundation"),
                 .product(name: "LogicIR", package: "LogicDesign"),
+                .product(name: "LogicDesignSerialization", package: "LogicDesign"),
                 .product(name: "PowerIntent", package: "LogicDesign"),
-            ]
+            ],
+            exclude: ["DESIGN.md"]
         ),
         .testTarget(
             name: "RTLVerificationEngineTests",
@@ -102,7 +114,6 @@ let package = Package(
                 .product(name: "CircuiteFoundationCrypto", package: "CircuiteFoundation"),
                 .product(name: "ToolQualification", package: "ToolQualification"),
                 .product(name: "LogicEngineCore", package: "LogicEngine"),
-                .product(name: "LogicLowering", package: "LogicEngine"),
                 .product(name: "PowerIntent", package: "LogicDesign"),
             ],
             resources: [.copy("Fixtures")]

@@ -9,6 +9,7 @@ public struct RTLVerificationConstraintContext: Sendable, Hashable, Codable {
         public var through: [String]
         public var cycles: Int?
         public var delay: Double?
+        public var fact: TimingConstraintSet.PathException?
 
         public init(
             kind: String,
@@ -16,18 +17,24 @@ public struct RTLVerificationConstraintContext: Sendable, Hashable, Codable {
             to: [String],
             through: [String],
             cycles: Int?,
-            delay: Double?
+            delay: Double?,
+            fact: TimingConstraintSet.PathException? = nil
         ) {
             self.kind = kind
             self.from = from
             self.to = to
             self.through = through
             self.cycles = cycles
-            self.delay = delay
+            self.delay = delay; self.fact = fact
         }
 
         public func references(_ signal: String) -> Bool {
-            from.contains(signal)
+            if let fact {
+                return (fact.from + fact.to + fact.through.flatMap { $0 }).contains {
+                    ($0.kind == .port || $0.kind == .net || $0.kind == .name) && $0.pattern == signal
+                }
+            }
+            return from.contains(signal)
                 || to.contains(signal)
                 || through.contains(signal)
         }
@@ -139,11 +146,11 @@ public struct RTLVerificationConstraintContext: Sendable, Hashable, Codable {
                 set.exceptions.map {
                     Exception(
                         kind: $0.kind.rawValue,
-                        from: $0.from,
-                        to: $0.to,
-                        through: $0.through,
+                        from: $0.from.map(\.pattern),
+                        to: $0.to.map(\.pattern),
+                        through: $0.through.flatMap { $0.map(\.pattern) },
                         cycles: $0.cycles,
-                        delay: $0.delay
+                        delay: $0.delay, fact: $0
                     )
                 }
             },

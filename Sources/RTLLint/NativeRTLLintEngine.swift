@@ -1,6 +1,7 @@
 import Foundation
 import CircuiteFoundation
 import LogicIR
+import LogicDesignSerialization
 import RTLVerificationCore
 
 public struct NativeRTLLintEngine: RTLLintExecuting {
@@ -85,10 +86,21 @@ public struct NativeRTLLintEngine: RTLLintExecuting {
         for module in design.modules {
             let widths = RTLVerificationAnalysisHelpers.widths(in: module)
             let assignments = RTLVerificationAnalysisHelpers.allAssignments(in: module)
-            var drivers: [String: [RTLAssignment]] = [:]
+            var drivers: [String: Set<String>] = [:]
+            for (index, assignment) in module.assignments.enumerated() {
+                if let target = RTLVerificationAnalysisHelpers.expressionBaseName(assignment.target) {
+                    drivers[target, default: []].insert("continuous-\(index)")
+                }
+            }
+            for (index, process) in module.processes.enumerated() {
+                for assignment in RTLVerificationAnalysisHelpers.assignments(in: process.statements) {
+                    if let target = RTLVerificationAnalysisHelpers.expressionBaseName(assignment.target) {
+                        drivers[target, default: []].insert("process-\(index)")
+                    }
+                }
+            }
             for assignment in assignments {
                 guard let target = RTLVerificationAnalysisHelpers.expressionBaseName(assignment.target) else { continue }
-                drivers[target, default: []].append(assignment)
                 if let targetWidth = widths[target], let valueWidth = RTLVerificationAnalysisHelpers.expressionWidth(assignment.value, widths: widths), targetWidth != valueWidth {
                     findings.append(RTLVerificationFinding(
                         severity: .error,
@@ -109,7 +121,7 @@ public struct NativeRTLLintEngine: RTLLintExecuting {
                     suggestedActions: ["merge_drivers", "use_one_driver_per_signal"]
                 ))
             }
-            for process in module.processes where process.kind == .sequential {
+            for process in module.processes where RTLVerificationAnalysisHelpers.isClocked(process) {
                 for assignment in RTLVerificationAnalysisHelpers.assignments(in: process.statements) where !assignment.nonBlocking {
                     findings.append(RTLVerificationFinding(
                         severity: .warning,
@@ -151,6 +163,13 @@ public struct NativeRTLLintEngine: RTLLintExecuting {
             guard let target = RTLVerificationAnalysisHelpers.expressionBaseName(assignment.target) else { continue }
             graph[target, default: []].formUnion(RTLVerificationAnalysisHelpers.expressionNames(assignment.value))
         }
+        for process in module.processes where process.kind == .combinational {
+            var dependencies: [String: Set<String>] = [:]
+            var deferred: [String: Set<String>] = [:]
+            proceduralDependencies(process.statements, dependencies: &dependencies, deferred: &deferred)
+            for (target, sources) in deferred { dependencies[target] = sources }
+            for (target, sources) in dependencies { graph[target, default: []].formUnion(sources) }
+        }
         var findings: [RTLVerificationFinding] = []
         for start in graph.keys.sorted() where reaches(start, target: start, graph: graph, visited: []) {
             findings.append(RTLVerificationFinding(
@@ -162,6 +181,68 @@ public struct NativeRTLLintEngine: RTLLintExecuting {
             ))
         }
         return findings
+    }
+
+    private func proceduralDependencies(
+        _ statements: [RTLStatement],
+        dependencies: inout [String: Set<String>],
+        deferred: inout [String: Set<String>]
+    ) {
+        func resolved(_ expression: RTLExpression, using state: [String: Set<String>]) -> Set<String> {
+            RTLVerificationAnalysisHelpers.expressionNames(expression).reduce(into: Set<String>()) { result, name in
+                result.formUnion(state[name] ?? [name])
+            }
+        }
+        for statement in statements {
+            switch statement {
+            case .assignment(let assignment):
+                guard let target = RTLVerificationAnalysisHelpers.expressionBaseName(assignment.target) else { continue }
+                var sources = resolved(assignment.value, using: dependencies)
+                if case .identifier = assignment.target {} else {
+                    sources.formUnion(resolved(assignment.target, using: dependencies))
+                }
+                if assignment.nonBlocking { deferred[target] = sources }
+                else { dependencies[target] = sources }
+            case .block(let children):
+                proceduralDependencies(children, dependencies: &dependencies, deferred: &deferred)
+            case .conditional(let condition, let ifTrue, let ifFalse):
+                mergeProceduralBranches([ifTrue, ifFalse], controls: resolved(condition, using: dependencies), dependencies: &dependencies, deferred: &deferred)
+            case .typedCaseStatement(_, let expression, let items, let defaults):
+                var controls = resolved(expression, using: dependencies)
+                for item in items { for match in item.matches { controls.formUnion(resolved(match, using: dependencies)) } }
+                mergeProceduralBranches(items.map(\.statements) + [defaults], controls: controls, dependencies: &dependencies, deferred: &deferred)
+            case .null:
+                break
+            }
+        }
+    }
+
+    private func mergeProceduralBranches(
+        _ branches: [[RTLStatement]], controls: Set<String>,
+        dependencies: inout [String: Set<String>], deferred: inout [String: Set<String>]
+    ) {
+        let previous = dependencies
+        let previousDeferred = deferred
+        var states: [[String: Set<String>]] = []
+        var deferredStates: [[String: Set<String>]] = []
+        for branch in branches {
+            var state = previous; var pending = previousDeferred
+            proceduralDependencies(branch, dependencies: &state, deferred: &pending)
+            states.append(state); deferredStates.append(pending)
+        }
+        let assignments = branches.flatMap { RTLVerificationAnalysisHelpers.assignments(in: $0) }
+        let blockingTargets = Set(assignments.filter { !$0.nonBlocking }.compactMap { RTLVerificationAnalysisHelpers.expressionBaseName($0.target) })
+        let deferredTargets = Set(assignments.filter { $0.nonBlocking }.compactMap { RTLVerificationAnalysisHelpers.expressionBaseName($0.target) })
+        for target in blockingTargets {
+            var sources = controls
+            for state in states { sources.formUnion(state[target] ?? previous[target] ?? [target]) }
+            dependencies[target] = sources
+        }
+        for target in deferredTargets {
+            var sources = controls
+            for state in deferredStates { sources.formUnion(state[target] ?? previousDeferred[target] ?? previous[target] ?? [target]) }
+            deferred[target] = sources
+        }
     }
 
     private func reaches(_ current: String, target: String, graph: [String: Set<String>], visited: Set<String>) -> Bool {

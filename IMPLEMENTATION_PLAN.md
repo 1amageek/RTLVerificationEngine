@@ -20,10 +20,10 @@ The work is intentionally staged around trust boundaries. The first implementati
 - Versioned native lint rule catalog with stable finding codes, severity and repair actions.
 - Canonical `SystemVerilogFrontend` adapter into `LogicIR.RTLDesign`, with deterministic source-set preprocessing, generate expansion, connected hierarchy flattening and provenance mapping.
 - Multi-file implementation and reference source sets with deterministic defines, `ifdef`/`ifndef`/`elsif`/`else` conditional compilation, include resolution, include-cycle diagnostics and source provenance.
-- Native lint, CDC, RDC, RTL structural equivalence and mapped LogicEngine execution-graph equivalence backends.
+- Native lint, CDC, RDC, canonical RTL structural comparison and direct current Runtime actual-cell proof consumption.
 - Artifact-bound RDC reset/power intent with exact polarity, assertion mode, release-depth and power-domain scope checks; typed static and external-evidence exceptions; explicit SDC reset-waiver rejection.
 - Counterexample artifact persistence through the injected artifact writer.
-- Positive/negative retained fixtures, source-set formal fixtures, mapped graph pass/mismatch fixtures, corpus expectation evaluation and oracle-correlation tests.
+- Positive/negative retained fixtures, source-set formal fixtures, canonical RTL snapshot pass/mismatch fixtures, corpus expectation evaluation and oracle-correlation tests.
 - Deterministic `rtl-verify` CLI with repeated RTL/reference inputs, SDC, frontend policy and `--record-input` artifact loading.
 - Xcircuite `RTLVerificationFlowStageExecutor` with input digest verification, review/audit persistence and resumable stage-result mapping.
 - Evidence maturity and observations are part of the public result contract.

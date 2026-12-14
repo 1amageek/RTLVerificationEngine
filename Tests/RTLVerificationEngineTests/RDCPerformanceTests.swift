@@ -1,6 +1,7 @@
 import CircuiteFoundation
 import Foundation
 import LogicIR
+import LogicDesignSerialization
 import PowerIntent
 import RDCAnalysis
 import RTLVerificationCore

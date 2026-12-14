@@ -46,12 +46,13 @@ public struct RTLVerificationOracleCorrelator: RTLVerificationOracleCorrelating 
                 message: "Native and oracle finding code sets differ."
             ))
         }
-        if native.payload.proofStatus != oracle.payload.proofStatus {
+        if native.payload.proofStatus != oracle.payload.proofStatus
+            || native.payload.proofEvidenceKind != oracle.payload.proofEvidenceKind {
             mismatches.append(RTLVerificationOracleCorrelationMismatch(
                 kind: .proofStatus,
-                expected: oracle.payload.proofStatus ?? "nil",
-                observed: native.payload.proofStatus ?? "nil",
-                message: "Native and oracle proof statuses differ."
+                expected: "\(oracle.payload.proofStatus ?? "nil")/\(oracle.payload.proofEvidenceKind?.rawValue ?? "unspecified")",
+                observed: "\(native.payload.proofStatus ?? "nil")/\(native.payload.proofEvidenceKind?.rawValue ?? "unspecified")",
+                message: "Native and oracle proof status or evidence kind differs."
             ))
         }
         if native.payload.proofView != oracle.payload.proofView {

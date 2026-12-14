@@ -1,5 +1,6 @@
 import Foundation
 import LogicIR
+import LogicDesignSerialization
 import RTLVerificationCore
 
 public struct NativeRDCAnalyzer: RDCAnalyzing {
@@ -161,7 +162,7 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
         )
 
         for module in design.modules {
-            for process in module.processes where process.kind == .sequential {
+            for process in module.processes where RTLVerificationAnalysisHelpers.isClocked(process) {
                 let clock = RTLVerificationAnalysisHelpers.clockName(for: process)
                 if let clock {
                     clocks.insert(clock)

@@ -1,5 +1,6 @@
 import Foundation
 import LogicIR
+import LogicDesignSerialization
 import RTLVerificationCore
 
 public struct NativeCDCAnalyzer: CDCAnalyzing {
@@ -101,12 +102,15 @@ public struct NativeCDCAnalyzer: CDCAnalyzing {
 
         for module in design.modules {
             let signalDomains = signalDomains(in: module)
-            for process in module.processes {
-                guard process.kind == .sequential else { continue }
+            let candidates = stageAssignments(in: module)
+            let owners = driverOwners(in: module)
+            for (processIndex, process) in module.processes.enumerated() {
+                guard RTLVerificationAnalysisHelpers.isClocked(process) else { continue }
                 guard let clock = RTLVerificationAnalysisHelpers.clockName(for: process) else {
                     unresolvedClock = true
                     continue
                 }
+                let domain = clockDomain(for: process)
                 clockDomains.insert(clock)
                 if !constraintContext.clockNames.isEmpty,
                    !constraintContext.containsClock(clock) {
@@ -118,19 +122,18 @@ public struct NativeCDCAnalyzer: CDCAnalyzing {
                         suggestedActions: ["declare_clock_in_sdc", "verify_clock_source"]
                     ))
                 }
-                let assignments = RTLVerificationAnalysisHelpers.assignments(in: process.statements)
-                for (index, assignment) in assignments.enumerated() {
+                for stage in candidates where stage.processIndex == processIndex {
+                    let assignment = stage.assignment
                     guard let target = RTLVerificationAnalysisHelpers.expressionBaseName(assignment.target) else { continue }
                     let sourceNames = RTLVerificationAnalysisHelpers.expressionNames(assignment.value)
                     for source in sourceNames {
                         guard source != clock, source != "" else { continue }
-                        if let sourceDomain = signalDomains[source], sourceDomain == clock {
+                        if let sourceDomains = signalDomains[source], sourceDomains.count == 1,
+                           sourceDomains.first == domain, owners[source]?.count == 1 {
                             continue
                         }
                         let isExternal = signalDomains[source] == nil
-                        let hasSecondStage = assignments.dropFirst(index + 1).contains { later in
-                            RTLVerificationAnalysisHelpers.expressionNames(later.value).contains(target)
-                        }
+                        let hasSecondStage = recognizesPipeline(stage, candidates: candidates, owners: owners)
                         if hasSecondStage {
                             findings.append(RTLVerificationFinding(
                                 severity: .info,
@@ -153,7 +156,7 @@ public struct NativeCDCAnalyzer: CDCAnalyzing {
                 }
             }
 
-            for process in module.processes where process.kind == .sequential {
+            for process in module.processes where RTLVerificationAnalysisHelpers.isClocked(process) {
                 guard let destinationClock = RTLVerificationAnalysisHelpers.clockName(for: process) else { continue }
                 let assignments = RTLVerificationAnalysisHelpers.assignments(in: process.statements)
                 let externalSources = assignments.flatMap { RTLVerificationAnalysisHelpers.expressionNames($0.value) }
@@ -173,13 +176,99 @@ public struct NativeCDCAnalyzer: CDCAnalyzing {
         return Analysis(findings: findings, clockDomains: Array(clockDomains), hasUnresolvedClock: unresolvedClock)
     }
 
-    private func signalDomains(in module: RTLModule) -> [String: String] {
-        var result: [String: String] = [:]
-        for process in module.processes where process.kind == .sequential {
-            guard let clock = RTLVerificationAnalysisHelpers.clockName(for: process) else { continue }
+    private struct ClockDomain: Hashable {
+        let clock: String
+        let edge: RTLClockEdge?
+    }
+
+    private struct StageAssignment {
+        let assignment: RTLAssignment
+        let processIndex: Int
+        let domain: ClockDomain
+        let branches: [Int: Int]
+    }
+
+    private func clockDomain(for process: RTLProcess) -> ClockDomain? {
+        guard let clock = RTLVerificationAnalysisHelpers.clockName(for: process) else { return nil }
+        return ClockDomain(clock: clock, edge: process.events.first { $0.signal == clock }?.edge ?? process.clockEdge)
+    }
+
+    private func stageAssignments(in module: RTLModule) -> [StageAssignment] {
+        var result: [StageAssignment] = []
+        for (index, process) in module.processes.enumerated() where RTLVerificationAnalysisHelpers.isClocked(process) {
+            guard let domain = clockDomain(for: process) else { continue }
+            var nextBranch = 0
+            collectStages(process.statements, processIndex: index, domain: domain, branches: [:], nextBranch: &nextBranch, into: &result)
+        }
+        return result
+    }
+
+    private func collectStages(_ statements: [RTLStatement], processIndex: Int, domain: ClockDomain,
+                               branches: [Int: Int], nextBranch: inout Int, into result: inout [StageAssignment]) {
+        for statement in statements {
+            switch statement {
+            case .assignment(let assignment):
+                result.append(StageAssignment(assignment: assignment, processIndex: processIndex, domain: domain, branches: branches))
+            case .block(let children):
+                collectStages(children, processIndex: processIndex, domain: domain, branches: branches, nextBranch: &nextBranch, into: &result)
+            case .conditional(_, let ifTrue, let ifFalse):
+                let branchID = nextBranch; nextBranch += 1
+                for (choice, children) in [ifTrue, ifFalse].enumerated() {
+                    var path = branches; path[branchID] = choice
+                    collectStages(children, processIndex: processIndex, domain: domain, branches: path, nextBranch: &nextBranch, into: &result)
+                }
+            case .typedCaseStatement(_, _, let items, let defaults):
+                let branchID = nextBranch; nextBranch += 1
+                for (choice, children) in (items.map(\.statements) + [defaults]).enumerated() {
+                    var path = branches; path[branchID] = choice
+                    collectStages(children, processIndex: processIndex, domain: domain, branches: path, nextBranch: &nextBranch, into: &result)
+                }
+            case .null:
+                break
+            }
+        }
+    }
+
+    private func driverOwners(in module: RTLModule) -> [String: Set<Int>] {
+        var result: [String: Set<Int>] = [:]
+        for (index, assignment) in module.assignments.enumerated() {
+            if let target = RTLVerificationAnalysisHelpers.expressionBaseName(assignment.target) { result[target, default: []].insert(-index - 1) }
+        }
+        for (index, process) in module.processes.enumerated() {
+            for assignment in RTLVerificationAnalysisHelpers.assignments(in: process.statements) {
+                if let target = RTLVerificationAnalysisHelpers.expressionBaseName(assignment.target) { result[target, default: []].insert(index) }
+            }
+        }
+        return result
+    }
+
+    private func recognizesPipeline(_ first: StageAssignment, candidates: [StageAssignment], owners: [String: Set<Int>]) -> Bool {
+        guard first.domain.edge != nil, first.assignment.nonBlocking,
+              case .identifier(let target) = first.assignment.target,
+              case .identifier = first.assignment.value, owners[target]?.count == 1,
+              candidates.filter({ RTLVerificationAnalysisHelpers.expressionBaseName($0.assignment.target) == target }).allSatisfy({ $0.assignment.nonBlocking }) else { return false }
+        return candidates.contains { second in
+            guard second.domain == first.domain, second.assignment.nonBlocking,
+                  case .identifier(let destination) = second.assignment.target, destination != target,
+                  case .identifier(let source) = second.assignment.value, source == target,
+                  owners[destination]?.count == 1,
+                  candidates.filter({ RTLVerificationAnalysisHelpers.expressionBaseName($0.assignment.target) == destination }).allSatisfy({ $0.assignment.nonBlocking }) else { return false }
+            if first.processIndex == second.processIndex {
+                for (branch, choice) in first.branches {
+                    if let other = second.branches[branch], other != choice { return false }
+                }
+            }
+            return true
+        }
+    }
+
+    private func signalDomains(in module: RTLModule) -> [String: Set<ClockDomain>] {
+        var result: [String: Set<ClockDomain>] = [:]
+        for process in module.processes where RTLVerificationAnalysisHelpers.isClocked(process) {
+            guard let domain = clockDomain(for: process) else { continue }
             for assignment in RTLVerificationAnalysisHelpers.assignments(in: process.statements) {
                 if let target = RTLVerificationAnalysisHelpers.expressionBaseName(assignment.target) {
-                    result[target] = clock
+                    result[target, default: []].insert(domain)
                 }
             }
         }

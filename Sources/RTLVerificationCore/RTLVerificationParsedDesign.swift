@@ -1,5 +1,6 @@
 import Foundation
 import LogicIR
+import LogicDesignSerialization
 
 public struct RTLVerificationParsedDesign: Sendable, Hashable, Codable {
     public var design: RTLDesign

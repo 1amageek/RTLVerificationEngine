@@ -1,6 +1,8 @@
 # RTLVerificationEngine Goal Status
 
-## Current state
+## Historical checkpoint
+
+The mapped metadata selector has since been retired. The [current design](DESIGN.md#retired-mapped-metadata-execution) defines structural comparison and checked functional replay. Earlier test results below apply only to their original versions.
 
 **The declared native subset is executable. M0 and the declared M1 frontend boundary are implemented, and the package emits retained corpus, oracle, and process observations. ToolQualification owns implementation trust; the composing flow owns release policy. Independent external oracle/process evidence and full-flow signoff remain platform work.**
 

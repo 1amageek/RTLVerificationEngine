@@ -2,7 +2,8 @@ import Foundation
 import CircuiteFoundation
 import CircuiteFoundationCrypto
 import LogicIR
-import SystemVerilogFrontend
+import LogicDesignSerialization
+import LogicDesign
 
 public struct SystemVerilogRTLParser: RTLVerificationDesignParsing, RTLVerificationSourceSetParsing {
     public init() {}
@@ -190,13 +191,13 @@ public struct SystemVerilogRTLParser: RTLVerificationDesignParsing, RTLVerificat
             )
         }
         design.topModuleName = selectedTop
-        var elaboratedDesign = RTLGenerateElaborator().elaborate(design)
+        var elaboratedDesign = RTLGenerateElaborator(identityGenerator: StableLogicID()).elaborate(design)
         let topHasInstances = elaboratedDesign.modules
             .first(where: { $0.name == selectedTop })?
             .instances
             .isEmpty == false
         if topHasInstances {
-            let hierarchyResult = RTLHierarchyElaborator().elaborate(elaboratedDesign)
+            let hierarchyResult = RTLHierarchyElaborator(identityGenerator: StableLogicID()).elaborate(elaboratedDesign)
             guard let flattenedDesign = hierarchyResult.design else {
                 let diagnostic = hierarchyResult.diagnostics.first
                 throw RTLVerificationExecutionError.parserFailed(

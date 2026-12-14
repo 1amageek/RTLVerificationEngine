@@ -5,6 +5,7 @@ public struct RTLVerificationPayload: Sendable, Hashable, Codable {
     public var analysis: RTLVerificationAnalysis
     public var findingCount: Int
     public var proofStatus: String?
+    public var proofEvidenceKind: RTLVerificationProofEvidenceKind?
     public var findings: [RTLVerificationFinding]
     public var coverage: RTLVerificationCoverage
     public var waiverMatches: [RTLVerificationWaiverMatch]
@@ -19,6 +20,7 @@ public struct RTLVerificationPayload: Sendable, Hashable, Codable {
         findingCount: Int,
         requestDigest: String? = nil,
         proofStatus: String? = nil,
+        proofEvidenceKind: RTLVerificationProofEvidenceKind? = nil,
         analysis: RTLVerificationAnalysis = .lint,
         findings: [RTLVerificationFinding] = [],
         coverage: RTLVerificationCoverage = RTLVerificationCoverage(),
@@ -34,6 +36,7 @@ public struct RTLVerificationPayload: Sendable, Hashable, Codable {
         self.analysis = analysis
         self.findingCount = findingCount
         self.proofStatus = proofStatus
+        self.proofEvidenceKind = proofEvidenceKind
         self.findings = findings
         self.coverage = coverage
         self.waiverMatches = waiverMatches

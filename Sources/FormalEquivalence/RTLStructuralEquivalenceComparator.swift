@@ -1,5 +1,4 @@
 import LogicIR
-import LogicEngineCore
 import RTLVerificationCore
 
 struct RTLStructuralEquivalenceComparator: Sendable {
@@ -63,26 +62,6 @@ struct RTLStructuralEquivalenceComparator: Sendable {
         )
     }
 
-    func compare(_ implementation: LogicDesignDocument, _ reference: LogicDesignDocument) -> Comparison {
-        let implementationCanonical = canonicalDocument(implementation)
-        let referenceCanonical = canonicalDocument(reference)
-        guard implementationCanonical != referenceCanonical else {
-            return Comparison(mismatches: [], affectedEntities: [], differences: [])
-        }
-        let message = "Mapped execution graph differs for top module \(implementation.topDesignName)"
-        return Comparison(
-            mismatches: [message],
-            affectedEntities: [implementation.topDesignName],
-            differences: [RTLFormalCounterexampleDifference(
-                kind: .mappedExecutionGraph,
-                entity: implementation.topDesignName,
-                implementationValue: implementationCanonical,
-                referenceValue: referenceCanonical,
-                message: message
-            )]
-        )
-    }
-
     private func canonicalModule(_ module: RTLModule) -> String {
         let ports = module.ports.map {
             "port:\($0.name):\($0.direction.rawValue):\($0.dataType.rawValue):\($0.range?.msb ?? 0):\($0.range?.lsb ?? 0)"
@@ -90,31 +69,35 @@ struct RTLStructuralEquivalenceComparator: Sendable {
         let signals = module.signals.map {
             "signal:\($0.name):\($0.dataType.rawValue):\($0.storage.rawValue):\($0.range?.msb ?? 0):\($0.range?.lsb ?? 0)"
         }.sorted().joined(separator: "|")
-        let assignments = RTLVerificationAnalysisHelpers.allAssignments(in: module).map { assignment in
+        let assignments = module.assignments.map { assignment in
             "\(expressionText(assignment.target))=\(expressionText(assignment.value)):\(assignment.nonBlocking)"
+        }.sorted().joined(separator: "|")
+        let processes = module.processes.map { process in
+            let events = process.events.map { "\($0.signal):\($0.edge?.rawValue ?? "none")" }.sorted().joined(separator: ",")
+            return "process:\(process.kind.rawValue):\(process.clockEdge?.rawValue ?? "none"):\(process.sensitivity.sorted().joined(separator: ",")):\(events):\(statementsText(process.statements))"
         }.sorted().joined(separator: "|")
         let instances = module.instances.map { instance in
             "instance:\(instance.moduleName):\(instance.instanceName):\(instance.connections.map { "\($0.portName)=\(expressionText($0.expression))" }.sorted().joined(separator: ","))"
         }.sorted().joined(separator: "|")
-        return "\(module.name);\(ports);\(signals);\(assignments);\(instances)"
+        return "\(module.name);\(ports);\(signals);\(assignments);\(processes);\(instances)"
     }
 
-    private func canonicalDocument(_ document: LogicDesignDocument) -> String {
-        let ports = document.ports.map { "port:\($0.name):\($0.direction.rawValue):\($0.width)" }
-            .sorted()
-            .joined(separator: "|")
-        let signals = document.signals.map { "signal:\($0.name):\($0.width)" }
-            .sorted()
-            .joined(separator: "|")
-        let nodes = document.nodes.map { node in
-            let parameters = node.parameters.map { "\($0.key)=\($0.value)" }
-                .sorted()
-                .joined(separator: ",")
-            return "node:\(node.id):\(node.kind.rawValue):\(node.inputs.joined(separator: ",")): \(node.outputs.joined(separator: ",")):\(parameters)"
-        }
-        .sorted()
-        .joined(separator: "|")
-        return "\(document.topDesignName);\(ports);\(signals);\(nodes)"
+    private func statementsText(_ statements: [RTLStatement]) -> String {
+        statements.map { statement in
+            switch statement {
+            case .assignment(let assignment):
+                return "assign(\(expressionText(assignment.target)),\(expressionText(assignment.value)),\(assignment.nonBlocking))"
+            case .block(let children):
+                return "block(\(statementsText(children)))"
+            case .conditional(let condition, let ifTrue, let ifFalse):
+                return "if(\(expressionText(condition)),\(statementsText(ifTrue)),\(statementsText(ifFalse)))"
+            case .typedCaseStatement(let kind, let expression, let items, let defaults):
+                let branches = items.map { "item(\($0.matches.map(expressionText).joined(separator: ",")),\(statementsText($0.statements)))" }.joined(separator: ";")
+                return "case(\(kind.rawValue),\(expressionText(expression)),\(branches),default(\(statementsText(defaults))))"
+            case .null:
+                return "null"
+            }
+        }.joined(separator: ";")
     }
 
     private func expressionText(_ expression: RTLExpression) -> String {

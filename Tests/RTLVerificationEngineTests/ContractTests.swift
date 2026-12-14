@@ -1,8 +1,7 @@
 import CircuiteFoundation
 import Foundation
-import LogicEngineCore
-import LogicLowering
 import LogicIR
+import LogicDesignSerialization
 import PowerIntent
 import TimingCore
 import Testing
@@ -15,6 +14,17 @@ import Testing
 
 @Suite("RTLVerificationEngine contract")
 struct ContractTests {
+    @Test func typedTimingExceptionAuditRetainsKindsOrderAndScope() throws {
+        let parsed = try SDCParser().parse(Data("set_multicycle_path -hold 1 -from [get_clocks rst] -through [get_pins U/A] -through [get_nets rst] -to [get_ports q]".utf8))
+        let context = RTLVerificationConstraintContext.combine([parsed], sourceArtifact: nil)
+        let fact = try #require(context.exceptions.first?.fact)
+        #expect(fact == parsed.exceptions[0] && fact.scope == .hold)
+        #expect(fact.through.count == 2 && fact.from[0].kind == .clock)
+        #expect(context.exceptions[0].references("rst"))
+        let clockOnly = try SDCParser().parse(Data("set_false_path -from [get_clocks rst] -to [get_ports q]".utf8))
+        #expect(!RTLVerificationConstraintContext.combine([clockOnly], sourceArtifact: nil).exceptions[0].references("rst"))
+        #expect(try JSONDecoder().decode(RTLVerificationConstraintContext.self, from: JSONEncoder().encode(context)) == context)
+    }
     @Test("native capability metadata covers every routed analysis")
     func nativeCapabilitiesCoverRoutedAnalyses() {
         let capabilities = RTLVerificationEngine.capabilities
@@ -1124,8 +1134,8 @@ struct ContractTests {
         #expect(counterexample.differences.first?.implementationValue != counterexample.differences.first?.referenceValue)
     }
 
-    @Test("native mapped proof lowers the source snapshot and compares the mapped execution graph", .timeLimit(.minutes(1)))
-    func mappedExecutionEquivalenceProvesMatchingSynthesis() async throws {
+    @Test("native structural comparison preserves exact canonical RTL snapshot lineage", .timeLimit(.minutes(1)))
+    func canonicalRTLStructuralComparisonMatchesSnapshot() async throws {
         let snapshot = try LogicDesignSnapshotCodec.finalized(LogicDesignSnapshot(
             rtl: RTLDesign(
                 topModuleName: "top",
@@ -1151,32 +1161,31 @@ struct ContractTests {
             kind: .rtl,
             data: sourceData
         )
-        let lowering = NativeLogicDesignLowering().lower(snapshot)
-        let mappedDocument = try #require(lowering.document)
-        let mappedData = try encodeJSON(mappedDocument)
-        let mappedReference = makeJSONReference(path: "mapped-design.json", kind: .netlist, data: mappedData)
+        let referenceData = try encodeJSON(snapshot.rtl)
+        let referenceBinding = makeJSONReference(path: "reference-rtl.json", kind: .rtl, data: referenceData)
         let sourceDesign = LogicDesignReference(
             artifact: sourceReference.reference,
             topDesignName: "top",
             designDigest: try #require(snapshot.designDigest)
         )
-        let mappedDesign = LogicDesignReference(
-            artifact: mappedReference.reference,
+        let referenceDesign = LogicDesignReference(
+            artifact: referenceBinding.reference,
             topDesignName: "top",
-            designDigest: mappedReference.reference.digest.hexadecimalValue
+            designDigest: referenceBinding.reference.digest.hexadecimalValue
         )
         let request = RTLVerificationRequest(
-            runID: "mapped-proof-pass",
-            inputBindings: [sourceReference, mappedReference],
+            runID: "rtl-structural-pass",
+            inputBindings: [sourceReference],
             design: sourceDesign,
-            referenceDesign: mappedDesign,
+            referenceDesign: referenceDesign,
+            referenceInputBindings: [referenceBinding],
             analysis: .formalEquivalence,
-            proofView: .rtlToMappedExecutionStructural
+            proofView: .rtlToRtlStructural
         )
         let store = InMemoryRTLArtifactStore()
         let reader = InMemoryRTLArtifactReader(artifacts: [
             sourceReference.path: sourceData,
-            mappedReference.path: mappedData,
+            referenceBinding.path: referenceData,
         ])
 
         let envelope = try await NativeFormalEquivalenceChecker(
@@ -1185,16 +1194,20 @@ struct ContractTests {
         ).execute(request)
 
         #expect(envelope.status == .completed)
-        #expect(envelope.payload.proofStatus == "proved")
-        #expect(envelope.payload.proofArtifactIDs == ["rtl-verification-report"])
-        #expect(envelope.payload.findings.contains { $0.code == "FORMAL_MAPPED_EXECUTION_PROVED" })
-        #expect(envelope.payload.coverage.proofScope == "rtlToMappedExecutionStructural")
+        #expect(envelope.payload.proofStatus == "structurallyEquivalent")
+        #expect(envelope.payload.proofEvidenceKind == .structuralComparison)
+        #expect(envelope.payload.proofArtifactIDs.isEmpty)
+        #expect(envelope.payload.findings.contains { $0.code == "FORMAL_STRUCTURE_MATCHED" })
+        #expect(envelope.payload.coverage.proofScope == "rtlToRtlStructural")
         #expect(envelope.artifactBindings.contains { $0.logicalID == "rtl-verification-report" })
+        #expect(envelope.provenance.inputs == [sourceReference.reference, referenceBinding.reference])
+        #expect(request.inputBindings == [sourceReference])
+        #expect(request.referenceInputBindings == [referenceBinding])
 
     }
 
-    @Test("native mapped proof blocks a mapped graph mismatch and retains a counterexample", .timeLimit(.minutes(1)))
-    func mappedExecutionEquivalenceBlocksMismatch() async throws {
+    @Test("native structural comparison blocks an AND-to-OR mismatch and retains a difference", .timeLimit(.minutes(1)))
+    func canonicalRTLStructuralComparisonBlocksSnapshotMismatch() async throws {
         let snapshot = try LogicDesignSnapshotCodec.finalized(LogicDesignSnapshot(
             rtl: RTLDesign(
                 topModuleName: "top",
@@ -1216,30 +1229,32 @@ struct ContractTests {
         ))
         let sourceData = try LogicDesignSnapshotCodec.encode(snapshot)
         let sourceReference = makeJSONReference(path: "mismatch-source.json", kind: .rtl, data: sourceData)
-        let lowering = NativeLogicDesignLowering().lower(snapshot)
-        var mappedDocument = try #require(lowering.document)
-        mappedDocument.nodes[0].kind = .or
-        let mappedData = try encodeJSON(mappedDocument)
-        let mappedReference = makeJSONReference(path: "mismatch-mapped.json", kind: .netlist, data: mappedData)
+        var referenceRTL = snapshot.rtl
+        referenceRTL.modules[0].assignments[0].value = .binary(
+            operator: "|", left: .identifier("a"), right: .identifier("b")
+        )
+        let referenceData = try encodeJSON(referenceRTL)
+        let referenceBinding = makeJSONReference(path: "mismatch-reference-rtl.json", kind: .rtl, data: referenceData)
         let request = RTLVerificationRequest(
-            runID: "mapped-proof-mismatch",
-            inputBindings: [sourceReference, mappedReference],
+            runID: "rtl-structural-mismatch",
+            inputBindings: [sourceReference],
             design: LogicDesignReference(
                 artifact: sourceReference.reference,
                 topDesignName: "top",
                 designDigest: try #require(snapshot.designDigest)
             ),
             referenceDesign: LogicDesignReference(
-                artifact: mappedReference.reference,
+                artifact: referenceBinding.reference,
                 topDesignName: "top",
-                designDigest: mappedReference.reference.digest.hexadecimalValue
+                designDigest: referenceBinding.reference.digest.hexadecimalValue
             ),
+            referenceInputBindings: [referenceBinding],
             analysis: .formalEquivalence,
-            proofView: .rtlToMappedExecutionStructural
+            proofView: .rtlToRtlStructural
         )
         let reader = InMemoryRTLArtifactReader(artifacts: [
             sourceReference.path: sourceData,
-            mappedReference.path: mappedData,
+            referenceBinding.path: referenceData,
         ])
         let store = InMemoryRTLArtifactStore()
 
@@ -1250,8 +1265,27 @@ struct ContractTests {
 
         #expect(envelope.status == .blocked)
         #expect(envelope.payload.proofStatus == "unproven")
-        #expect(envelope.payload.counterexampleArtifactIDs == ["formal-mapped-execution-counterexample"])
-        #expect(envelope.rtlDiagnostics.contains { $0.code == "FORMAL_MAPPED_EXECUTION_UNPROVEN" })
+        #expect(envelope.payload.counterexampleArtifactIDs == ["formal-counterexample"])
+        #expect(envelope.rtlDiagnostics.contains { $0.code == "FORMAL_EQUIVALENCE_UNPROVEN" })
+        #expect(envelope.payload.proofEvidenceKind == .structuralComparison)
+        #expect(envelope.payload.coverage.proofScope == "rtlToRtlStructural")
+        #expect(envelope.payload.proofArtifactIDs.isEmpty)
+        #expect(envelope.provenance.inputs == [sourceReference.reference, referenceBinding.reference])
+        let differenceReference = try #require(envelope.artifactBindings.first { $0.logicalID == "formal-counterexample" })
+        let differenceData = try #require(await store.data(for: differenceReference))
+        let difference = try JSONDecoder().decode(RTLFormalCounterexample.self, from: differenceData)
+        #expect(difference.differences.first?.kind == .moduleStructure)
+    }
+
+    @Test("retired mapped metadata selectors fail decoding without changing historical reports")
+    func retiredMappedProofViewRejectsDecoding() throws {
+        let rawValue = "rtlToMappedExecutionStructural"
+        #expect(RTLVerificationProofView(rawValue: rawValue) == nil)
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(RTLVerificationProofView.self, from: JSONEncoder().encode(rawValue))
+        }
+        #expect(try JSONDecoder().decode(RTLFormalCounterexampleDifferenceKind.self,
+            from: JSONEncoder().encode("mappedExecutionGraph")) == .mappedExecutionGraph)
     }
 
     @Test("unassessed observation maturity does not claim execution authority", .timeLimit(.minutes(1)))
@@ -1905,8 +1939,9 @@ struct ContractTests {
         ).execute(request)
 
         #expect(envelope.status == .completed)
-        #expect(envelope.payload.proofStatus == "proved")
-        #expect(envelope.payload.proofArtifactIDs == ["rtl-verification-report"])
+        #expect(envelope.payload.proofStatus == "structurallyEquivalent")
+        #expect(envelope.payload.proofEvidenceKind == .structuralComparison)
+        #expect(envelope.payload.proofArtifactIDs.isEmpty)
         #expect(envelope.payload.coverage.sourceArtifacts.map(\.path) == [
             "formal-implementation.sv",
             "formal-implementation-child.sv",

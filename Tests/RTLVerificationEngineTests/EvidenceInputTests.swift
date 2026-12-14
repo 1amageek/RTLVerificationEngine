@@ -2,6 +2,7 @@ import CircuiteFoundation
 import CircuiteFoundationCrypto
 import Foundation
 import LogicIR
+import LogicDesignSerialization
 import Testing
 import RTLVerificationCore
 import RTLLint

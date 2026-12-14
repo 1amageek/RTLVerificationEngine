@@ -1,6 +1,7 @@
 import Foundation
 import FormalEquivalence
 import LogicIR
+import LogicDesignSerialization
 import RTLVerificationCore
 import Testing
 

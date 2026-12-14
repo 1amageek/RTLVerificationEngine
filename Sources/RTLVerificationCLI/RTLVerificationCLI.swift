@@ -1,17 +1,27 @@
 import Darwin
 import Foundation
 import LogicIR
+import LogicDesignSerialization
 import PowerIntent
 import RTLVerificationCore
 import RTLVerificationEngine
 import TimingCore
 import CircuiteFoundation
+import FormalEquivalence
+import LogicEngineCore
+import CircuiteFoundationCrypto
+import CircuiteFoundationFileSystem
 
 @main
 struct RTLVerificationCLI {
     static func main() async {
         do {
-            let result = try await run(arguments: Array(CommandLine.arguments.dropFirst()))
+            let arguments = Array(CommandLine.arguments.dropFirst())
+            if arguments.first == "--actual-cell-request" {
+                try await checkActualCell(arguments: arguments)
+                return
+            }
+            let result = try await run(arguments: arguments)
             let data = try encode(result)
             print(String(decoding: data, as: UTF8.self))
             if result.status != .completed {
@@ -20,6 +30,7 @@ struct RTLVerificationCLI {
         } catch {
             let output: [String: String] = [
                 "code": "RTL_CLI_FAILED",
+                "cause": String(describing: error),
                 "message": error.localizedDescription
             ]
             do {
@@ -31,6 +42,57 @@ struct RTLVerificationCLI {
             }
             exit(2)
         }
+    }
+
+    private static func checkActualCell(arguments: [String]) async throws {
+        guard arguments.count == 8, arguments[2] == "--artifact-root",
+              arguments[4] == "--maximum-request-bytes",
+              let maximum = UInt64(arguments[5]), maximum > 0, maximum < UInt64(Int.max),
+              arguments[6] == "--request-read-timeout-nanoseconds",
+              let duration = UInt64(arguments[7]), duration > 0 else {
+            throw RTLVerificationExecutionError.invalidRequest(
+                "Use --actual-cell-request RELATIVE_JSON --artifact-root DIRECTORY --maximum-request-bytes POSITIVE_COUNT --request-read-timeout-nanoseconds POSITIVE_COUNT."
+            )
+        }
+        let root = URL(fileURLWithPath: arguments[3], isDirectory: true).standardizedFileURL.resolvingSymlinksInPath()
+        let data = try await readActualCellRequest(arguments[1], root: root, maximum: maximum, duration: duration)
+        let request = try JSONDecoder().decode(LogicEquivalenceRequest.self, from: data)
+        let checker: any LogicEquivalenceExecuting = NativeLogicEquivalenceEngine(
+            artifactStore: FileSystemLogicArtifactStore(rootDirectory: root))
+        let result = try await checker.execute(request)
+        print(String(decoding: try encode(result), as: UTF8.self))
+    }
+
+    private static func readActualCellRequest(_ path: String, root: URL, maximum: UInt64, duration: UInt64) async throws -> Data {
+        guard !path.hasPrefix("/") else { throw RTLVerificationExecutionError.invalidRequest("Actual-cell request must be root-relative.") }
+        let relative = try ArtifactRelativePath(segments: path.split(separator: "/").map(String.init))
+        let doubled = maximum.multipliedReportingOverflow(by: 2)
+        let work = doubled.partialValue.addingReportingOverflow(UInt64(relative.segments.count) + 4)
+        guard !doubled.overflow, !work.overflow else {
+            throw RTLVerificationExecutionError.invalidRequest("Actual-cell request byte budget cannot form a bounded discovery work budget.")
+        }
+        let rootID = try ArtifactRootID(rawValue: "rtl-actual-cell-request")
+        let budget = try ArtifactAccessBudget(maximumPageByteCount: maximum,
+            maximumTotalByteCount: maximum, maximumPageCount: maximum,
+            maximumWorkUnitCount: work.partialValue, maximumDurationNanoseconds: duration)
+        let capability = try ArtifactRootCapability(rootID: rootID, directoryURL: root, digester: SHA256ContentDigester())
+        let data: Data
+        do {
+            let source = try await capability.discover(ArtifactSourceDiscoveryIntent(rootID: rootID,
+                relativePath: relative, descriptor: ArtifactDescriptor(role: .input, kind: .evidence, format: .json), budget: budget))
+            // JSONDecoder needs Data: one bounded materialization from retained
+            // source pages; peak payload retention is at most twice the byte cap.
+            var bytes = Data()
+            bytes.reserveCapacity(Int(source.byteCount))
+            source.withUnsafeBytePages { bytes.append(contentsOf: $0) }
+            data = bytes
+        } catch let primaryError {
+            do { _ = try await capability.close().wait() }
+            catch { throw RTLVerificationExecutionError.artifactReadFailed(path: path, reason: "discovery failed: \(primaryError); root close failed: \(error)") }
+            throw primaryError
+        }
+        _ = try await capability.close().wait()
+        return data
     }
 
     private static func run(
@@ -45,7 +107,7 @@ struct RTLVerificationCLI {
                 diagnostics: [RTLDiagnostic(
                     severity: .info,
                     code: "RTL_CLI_HELP",
-                message: "Use --analysis, --project-root, repeated --rtl/--reference, --top, --run-id, optional --constraint, paired --reset-intent/--power-intent, frontend options, proof view, waivers, assumptions and --record-input.",
+                message: "Use --analysis, --project-root, repeated --rtl/--reference, --top, --run-id, optional --constraint, paired --reset-intent/--power-intent, frontend options, structural proof view, waivers, assumptions and --record-input. For checked actual-cell replay use --actual-cell-request RELATIVE_JSON --artifact-root DIRECTORY --maximum-request-bytes POSITIVE_COUNT --request-read-timeout-nanoseconds POSITIVE_COUNT; the JSON is the current LogicEquivalenceRequest with explicit Runtime limits.",
                 suggestedActions: ["run_rtl_verify"]
                 )],
                 provenance: try ExecutionProvenance(

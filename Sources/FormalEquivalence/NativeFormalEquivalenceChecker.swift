@@ -1,5 +1,6 @@
 import Foundation
 import LogicIR
+import LogicDesignSerialization
 import RTLVerificationCore
 
 public struct NativeFormalEquivalenceChecker: FormalEquivalenceChecking {
@@ -21,9 +22,6 @@ public struct NativeFormalEquivalenceChecker: FormalEquivalenceChecking {
         _ request: RTLVerificationRequest
     ) async throws -> RTLVerificationResult {
         let startedAt = Date()
-        if request.proofView == .rtlToMappedExecutionStructural {
-            return try await NativeMappedExecutionEquivalenceChecker(environment: environment).execute(request)
-        }
         guard request.analysis == .formalEquivalence else {
             return try await RTLVerificationExecutionSupport.blockedResult(
                 request: request,
@@ -75,7 +73,7 @@ public struct NativeFormalEquivalenceChecker: FormalEquivalenceChecking {
                 resetDomains: [],
                 proofScope: request.proofView.rawValue,
                 limitations: [
-                    "The native proof scope is exact canonical structural equivalence.",
+                    "This evidence is canonical structural comparison, not functional proof.",
                     "Solver-backed sequential equivalence under temporal assumptions is not provided."
                 ] + unsupported.map { "Unsupported construct: \($0)" },
                 sourceArtifacts: implementation.sourceArtifacts + reference.sourceArtifacts
@@ -93,10 +91,10 @@ public struct NativeFormalEquivalenceChecker: FormalEquivalenceChecking {
             } else if comparison.mismatches.isEmpty {
                 findings = [RTLVerificationFinding(
                     severity: .info,
-                    code: "FORMAL_EQUIVALENCE_PROVED",
+                    code: "FORMAL_STRUCTURE_MATCHED",
                     message: "The implementation and reference designs are canonically structurally equivalent.",
                     entity: request.design.topDesignName,
-                    suggestedActions: ["retain_proof_artifact"]
+                    suggestedActions: ["retain_structural_report", "check_actual_cell_receipt_for_functional_proof"]
                 )]
             } else {
                 findings = [RTLVerificationFinding(
@@ -134,7 +132,8 @@ public struct NativeFormalEquivalenceChecker: FormalEquivalenceChecking {
                 analysisResult: RTLVerificationAnalysisResult(
                     findings: findings,
                     coverage: coverage,
-                    proofStatus: comparison.mismatches.isEmpty && unsupported.isEmpty ? "proved" : "unproven",
+                    proofStatus: comparison.mismatches.isEmpty && unsupported.isEmpty ? "structurallyEquivalent" : "unproven",
+                    proofEvidenceKind: .structuralComparison,
                     counterexampleData: counterexampleData,
                     counterexampleArtifactID: counterexampleID
                 )

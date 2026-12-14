@@ -1,5 +1,6 @@
 import Foundation
 import LogicIR
+import LogicDesignSerialization
 
 public enum RTLVerificationAnalysisHelpers {
     public static func expressionNames(_ expression: RTLExpression) -> Set<String> {
@@ -100,8 +101,29 @@ public enum RTLVerificationAnalysisHelpers {
         }
     }
 
+    package static func isClocked(_ process: RTLProcess) -> Bool {
+        process.kind == .sequential || (process.kind == .generic &&
+            (process.clockEdge != nil || process.events.contains { $0.edge != nil }))
+    }
+
     public static func clockName(for process: RTLProcess) -> String? {
-        process.sensitivity.first {
+        if process.kind == .generic {
+            // Do not infer a clock by name from mixed or incomplete event lists.
+            guard process.events.count == process.sensitivity.count,
+                  !process.events.isEmpty else { return nil }
+            let resets = Set(resetNames(for: process))
+            var seen = Set<String>()
+            var clock: String?
+            for (event, signal) in zip(process.events, process.sensitivity) {
+                guard event.edge != nil, event.signal == signal,
+                      seen.insert(signal).inserted else { return nil }
+                if process.events.count > 1 && resets.contains(signal) { continue }
+                guard clock == nil else { return nil }
+                clock = signal
+            }
+            return clock
+        }
+        return process.sensitivity.first {
             let value = $0.lowercased()
             return value.contains("clk") || value.contains("clock")
         } ?? (process.kind == .sequential ? process.sensitivity.first : nil)

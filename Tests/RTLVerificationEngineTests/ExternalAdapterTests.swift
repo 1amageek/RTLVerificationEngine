@@ -3,6 +3,7 @@ import CircuiteFoundationCrypto
 import Foundation
 import Darwin
 import LogicIR
+import LogicDesignSerialization
 import Testing
 import RTLVerificationCore
 import RTLVerificationEngine

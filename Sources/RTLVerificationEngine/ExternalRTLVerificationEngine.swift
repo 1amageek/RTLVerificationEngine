@@ -174,7 +174,8 @@ public struct ExternalRTLVerificationEngine: RTLLintExecuting, CDCAnalyzing, RDC
             }
             if request.analysis == .formalEquivalence,
                request.policy.requiredProof,
-               result.payload.proofStatus != "proved",
+               !RTLVerificationExecutionSupport.proofSatisfiesView(status: result.payload.proofStatus,
+                    kind: result.payload.proofEvidenceKind, view: result.payload.proofView),
                result.status == .completed {
                 result.status = .blocked
                 result.rtlDiagnostics.append(RTLDiagnostic(

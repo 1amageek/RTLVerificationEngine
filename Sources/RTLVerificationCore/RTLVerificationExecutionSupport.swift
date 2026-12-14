@@ -1,6 +1,7 @@
 import Foundation
 import CircuiteFoundation
 import LogicIR
+import LogicDesignSerialization
 
 public enum RTLVerificationExecutionSupport {
     public static let implementationID = "native-rtl-verification"
@@ -65,14 +66,27 @@ public enum RTLVerificationExecutionSupport {
         coverage: RTLVerificationCoverage,
         policy: RTLVerificationPolicy,
         proofStatus: String? = nil,
+        proofEvidenceKind: RTLVerificationProofEvidenceKind? = nil,
+        proofView: RTLVerificationProofView? = nil,
         assessment: RTLVerificationEvidenceAssessment = RTLVerificationEvidenceAssessment()
     ) -> RTLExecutionStatus {
         guard requested == .completed else { return requested }
-        if policy.requiredProof, let proofStatus, proofStatus != "proved" { return .blocked }
+        if policy.requiredProof, let proofStatus,
+           !proofSatisfiesView(status: proofStatus, kind: proofEvidenceKind, view: proofView) {
+            return .blocked
+        }
         guard coverage.unsupportedConstructs.count <= policy.maximumUnsupportedConstructs else { return .blocked }
         if findings.contains(where: { $0.severity == .error }) { return .failed }
         if !policy.allowWarnings, findings.contains(where: { $0.severity == .warning }) { return .failed }
         return .completed
+    }
+
+    public static func proofSatisfiesView(status: String?, kind: RTLVerificationProofEvidenceKind?, view: RTLVerificationProofView?) -> Bool {
+        if status == "structurallyEquivalent" {
+            return kind == .structuralComparison
+                && view == .rtlToRtlStructural
+        }
+        return status == "proved" && kind != .structuralComparison && kind != .boundedTrace
     }
 
     public static func makePayload(
@@ -80,6 +94,7 @@ public enum RTLVerificationExecutionSupport {
         findings: [RTLVerificationFinding],
         coverage: RTLVerificationCoverage,
         proofStatus: String?,
+        proofEvidenceKind: RTLVerificationProofEvidenceKind? = nil,
         counterexampleArtifactIDs: [String],
         waiverMatches: [RTLVerificationWaiverMatch],
         assessment: RTLVerificationEvidenceAssessment,
@@ -90,12 +105,14 @@ public enum RTLVerificationExecutionSupport {
             findingCount: findings.count,
             requestDigest: try RTLVerificationRequestDigest.make(request),
             proofStatus: proofStatus,
+            proofEvidenceKind: proofEvidenceKind,
             analysis: request.analysis,
             findings: findings,
             coverage: coverage,
             waiverMatches: waiverMatches,
             counterexampleArtifactIDs: counterexampleArtifactIDs,
             proofArtifactIDs: request.analysis == .formalEquivalence && proofStatus == "proved"
+                && proofEvidenceKind != .structuralComparison && proofEvidenceKind != .boundedTrace
                 ? ["rtl-verification-report"]
                 : [],
             record: assessment,
@@ -147,6 +164,8 @@ public enum RTLVerificationExecutionSupport {
             coverage: analysisResult.coverage,
             policy: request.policy,
             proofStatus: analysisResult.proofStatus,
+            proofEvidenceKind: analysisResult.proofEvidenceKind,
+            proofView: request.proofView,
             assessment: assessment
         )
         let payload: RTLVerificationPayload
@@ -169,6 +188,7 @@ public enum RTLVerificationExecutionSupport {
             findings: findings,
             coverage: analysisResult.coverage,
             proofStatus: analysisResult.proofStatus,
+            proofEvidenceKind: analysisResult.proofEvidenceKind,
             counterexampleArtifactIDs: counterexampleArtifactIDs,
             waiverMatches: waiverMatches,
             assessment: assessment,
