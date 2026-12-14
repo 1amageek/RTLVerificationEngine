@@ -143,17 +143,10 @@ The library does not depend on the Xcircuite runtime. Flow ownership supplies ar
 
 ## Build
 
-`Package.swift` resolves every dependency independently. It uses a local
-sibling when `../<Package>/Package.swift` exists and otherwise uses the pinned
-GitHub revision. No Xcircuite or other umbrella checkout is used as a switch.
-
-| Dependency | Local sibling | Remote fallback revision |
-|---|---|---|
-| CircuiteFoundation | `../CircuiteFoundation` | `7abcac83517935c9b9f7553d7016d62cffde259d` |
-| LogicDesign | `../LogicDesign` | `b9aa25b0b78e6168befa25df3bfe8309bd020a6d` |
-| TimingEngine | `../TimingEngine` | `baada25223ccc1225afefa672120ba0d7d1d5d41` |
-| ToolQualification | `../ToolQualification` | `d572d950a9dccb699413cd5157d901812354444f` |
-| LogicEngine | `../LogicEngine` | `ceafbb9dab29561ebcbf22508a39c712489df8c3` |
+[Package.swift](Package.swift) selects the published dependencies by exact
+version or revision. Use the same TimingEngine and LogicEngine revisions
+when composing this package with other design tools. The default build uses
+the remote dependencies even when sibling checkouts exist.
 
 ```bash
 perl -e 'alarm 60; exec @ARGV' -- swift build
