@@ -12,7 +12,7 @@ let logicDesignDependency: Package.Dependency = .package(
 )
 
 let timingEngineDependency: Package.Dependency = .package(url: "https://github.com/1amageek/TimingEngine.git",
-    revision: "ebd5b91fa534c9087dfd6c87ef423ecf8b93a1d3"
+    revision: "4989f964f1b77cabc89fc090252bb0f6388d4cd9"
 )
 
 let toolQualificationDependency: Package.Dependency = .package(
@@ -21,7 +21,7 @@ let toolQualificationDependency: Package.Dependency = .package(
 )
 
 let logicEngineDependency: Package.Dependency = .package(url: "https://github.com/1amageek/LogicEngine.git",
-    revision: "6e16272ac963c7e370d3c8311633462b27dc886d"
+    revision: "a72ed2accf3d3a6aac14003d722f3b4424ee1b5e"
 )
 
 let package = Package(
