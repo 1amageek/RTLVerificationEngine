@@ -11,6 +11,7 @@ public struct RTLDiagnostic: Sendable, Hashable, Codable {
     public var code: String
     public var message: String
     public var entity: String?
+    /// Corrections of supplied input that violates its own contract; otherwise empty.
     public var suggestedActions: [String]
 
     public init(

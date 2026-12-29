@@ -78,8 +78,7 @@ public struct NativeRTLLintEngine: RTLLintExecuting {
                 code: diagnostic.code,
                 message: diagnostic.message,
                 entity: diagnostic.entity,
-                location: RTLVerificationExecutionSupport.sourceLocation(diagnostic.location),
-                suggestedActions: diagnostic.suggestedActions
+                location: RTLVerificationExecutionSupport.sourceLocation(diagnostic.location)
             ))
         }
 
@@ -105,10 +104,9 @@ public struct NativeRTLLintEngine: RTLLintExecuting {
                     findings.append(RTLVerificationFinding(
                         severity: .error,
                         code: "RTL_WIDTH_MISMATCH",
-                        message: "The assignment width does not match the target width.",
+                        message: "The assignment value is \(valueWidth) bits wide but its target is \(targetWidth) bits wide.",
                         entity: "\(module.name).\(target)",
-                        location: RTLVerificationExecutionSupport.sourceLocation(assignment.source),
-                        suggestedActions: ["resize_expression", "declare_matching_width"]
+                        location: RTLVerificationExecutionSupport.sourceLocation(assignment.source)
                     ))
                 }
             }
@@ -116,9 +114,8 @@ public struct NativeRTLLintEngine: RTLLintExecuting {
                 findings.append(RTLVerificationFinding(
                     severity: .error,
                     code: "RTL_MULTIPLE_DRIVER",
-                    message: "A signal has more than one procedural or continuous driver.",
-                    entity: "\(module.name).\(target)",
-                    suggestedActions: ["merge_drivers", "use_one_driver_per_signal"]
+                    message: "A signal has \(targetDrivers.count) procedural or continuous drivers.",
+                    entity: "\(module.name).\(target)"
                 ))
             }
             for process in module.processes where RTLVerificationAnalysisHelpers.isClocked(process) {
@@ -128,8 +125,7 @@ public struct NativeRTLLintEngine: RTLLintExecuting {
                         code: "RTL_SEQUENTIAL_BLOCKING_ASSIGNMENT",
                         message: "A sequential process uses a blocking assignment.",
                         entity: "\(module.name).\(process.id)",
-                        location: RTLVerificationExecutionSupport.sourceLocation(assignment.source),
-                        suggestedActions: ["use_nonblocking_assignment"]
+                        location: RTLVerificationExecutionSupport.sourceLocation(assignment.source)
                     ))
                 }
             }
@@ -141,8 +137,7 @@ public struct NativeRTLLintEngine: RTLLintExecuting {
                     code: "RTL_OUTPUT_UNDRIVEN",
                     message: "An output port has no assignment in the analyzed RTL.",
                     entity: "\(module.name).\(port.name)",
-                    location: RTLVerificationExecutionSupport.sourceLocation(port.source),
-                    suggestedActions: ["drive_output", "confirm_intentional_constant"]
+                    location: RTLVerificationExecutionSupport.sourceLocation(port.source)
                 ))
             }
         }
@@ -176,8 +171,7 @@ public struct NativeRTLLintEngine: RTLLintExecuting {
                 severity: .error,
                 code: "RTL_COMBINATIONAL_LOOP",
                 message: "A combinational assignment cycle was detected.",
-                entity: "\(module.name).\(start)",
-                suggestedActions: ["break_feedback_path", "add_sequential_storage"]
+                entity: "\(module.name).\(start)"
             ))
         }
         return findings
@@ -278,8 +272,7 @@ public struct NativeRTLLintEngine: RTLLintExecuting {
             diagnostics: [RTLDiagnostic(
                 severity: .warning,
                 code: "RTL_EXECUTION_CANCELLED",
-                message: "RTL lint execution was cancelled before analysis started.",
-                suggestedActions: ["resume_run"]
+                message: "RTL lint execution was cancelled before analysis started."
             )],
             analysisResult: RTLVerificationAnalysisResult(
                 coverage: RTLVerificationCoverage(proofScope: "cancelled")

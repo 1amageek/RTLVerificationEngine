@@ -55,7 +55,6 @@ public struct RTLVerificationEngine: RTLVerificationExecuting {
             supportedOutputFormats: [.json],
             features: [
                 "canonical-structural-equivalence",
-                "rtl-to-mapped-execution-structural-equivalence",
                 "counterexample-artifact",
                 "explicit-proof-view"
             ],

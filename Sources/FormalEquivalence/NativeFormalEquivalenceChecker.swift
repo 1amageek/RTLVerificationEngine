@@ -44,7 +44,7 @@ public struct NativeFormalEquivalenceChecker: FormalEquivalenceChecking {
                 environment: environment,
                 startedAt: startedAt,
                 error: .invalidRequest(
-                    "Native formal supports only rtlToRtlStructural; the requested proof view requires a qualified solver implementation."
+                    "Native formal supports only the proof view rtlToRtlStructural; the request selects \(request.proofView.rawValue)."
                 )
             )
         }
@@ -85,24 +85,21 @@ public struct NativeFormalEquivalenceChecker: FormalEquivalenceChecking {
                     severity: .error,
                     code: "FORMAL_UNSUPPORTED_SEMANTICS",
                     message: "The equivalence proof scope contains unsupported RTL semantics.",
-                    entity: request.design.topDesignName,
-                    suggestedActions: ["use_supported_subset", "select_qualified_external_solver"]
+                    entity: request.design.topDesignName
                 )]
             } else if comparison.mismatches.isEmpty {
                 findings = [RTLVerificationFinding(
                     severity: .info,
                     code: "FORMAL_STRUCTURE_MATCHED",
                     message: "The implementation and reference designs are canonically structurally equivalent.",
-                    entity: request.design.topDesignName,
-                    suggestedActions: ["retain_structural_report", "check_actual_cell_receipt_for_functional_proof"]
+                    entity: request.design.topDesignName
                 )]
             } else {
                 findings = [RTLVerificationFinding(
                     severity: .error,
                     code: "FORMAL_EQUIVALENCE_UNPROVEN",
                     message: "The implementation and reference designs differ in the declared proof scope.",
-                    entity: request.design.topDesignName,
-                    suggestedActions: ["inspect_counterexample", "repair_rtl", "run_qualified_solver"]
+                    entity: request.design.topDesignName
                 )]
             }
             let counterexampleData: Data?

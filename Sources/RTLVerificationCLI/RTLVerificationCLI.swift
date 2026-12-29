@@ -101,14 +101,13 @@ struct RTLVerificationCLI {
         let options = try Options(arguments: arguments)
         if options.help {
             return try RTLVerificationResult(
-                schemaVersion: RTLVerificationRequest.currentSchemaVersion,
+                schemaVersion: RTLVerificationResult.currentSchemaVersion,
                 runID: "help",
                 status: .completed,
                 diagnostics: [RTLDiagnostic(
                     severity: .info,
                     code: "RTL_CLI_HELP",
-                message: "Use --analysis, --project-root, repeated --rtl/--reference, --top, --run-id, optional --constraint, paired --reset-intent/--power-intent, frontend options, structural proof view, waivers, assumptions and --record-input. For checked actual-cell replay use --actual-cell-request RELATIVE_JSON --artifact-root DIRECTORY --maximum-request-bytes POSITIVE_COUNT --request-read-timeout-nanoseconds POSITIVE_COUNT; the JSON is the current LogicEquivalenceRequest with explicit Runtime limits.",
-                suggestedActions: ["run_rtl_verify"]
+                message: "Use --analysis, --project-root, repeated --rtl/--reference, --top, --run-id, optional --constraint, paired --reset-intent/--power-intent, frontend options, structural proof view, waivers, assumptions and --record-input. For checked actual-cell replay use --actual-cell-request RELATIVE_JSON --artifact-root DIRECTORY --maximum-request-bytes POSITIVE_COUNT --request-read-timeout-nanoseconds POSITIVE_COUNT; the JSON is the current LogicEquivalenceRequest with explicit Runtime limits."
                 )],
                 provenance: try ExecutionProvenance(
                     producer: ProducerIdentity(

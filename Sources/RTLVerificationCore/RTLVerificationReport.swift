@@ -2,7 +2,7 @@ import CircuiteFoundation
 import Foundation
 
 public struct RTLVerificationReport: Sendable, Hashable, Codable {
-    public static let currentSchemaVersion = 1
+    public static let currentSchemaVersion = 2
 
     public var schemaVersion: Int
     public var runID: String

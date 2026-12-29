@@ -39,14 +39,14 @@ struct ContractTests {
         })
     }
 
-    @Test("lint rule catalog is versioned and repair-oriented")
+    @Test("lint rule catalog is versioned")
     func lintRuleCatalog() throws {
-        #expect(RTLVerificationLintRuleCatalog.schemaVersion == 1)
+        #expect(RTLVerificationLintRuleCatalog.schemaVersion == 2)
         #expect(Set(RTLVerificationLintRuleCatalog.rules.map(\.code)).count == RTLVerificationLintRuleCatalog.rules.count)
 
         let widthRule = try #require(RTLVerificationLintRuleCatalog.rule(for: "RTL_WIDTH_MISMATCH"))
         #expect(widthRule.severity == .error)
-        #expect(widthRule.suggestedActions.contains("resize_expression"))
+        #expect(widthRule.description == "An assignment expression width differs from the target width.")
         #expect(RTLVerificationLintRuleCatalog.rule(for: "unknown-rule") == nil)
     }
 

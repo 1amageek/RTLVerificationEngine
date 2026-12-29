@@ -11,7 +11,7 @@ public enum RTLVerificationResultError: Error, Sendable, Equatable {
 public struct RTLVerificationResult: Sendable, Hashable, Codable, ArtifactProducing,
     EvidenceProviding, DiagnosticReporting
 {
-    public static let currentSchemaVersion = RTLVerificationRequest.currentSchemaVersion
+    public static let currentSchemaVersion = 4
 
     public private(set) var schemaVersion: Int
     public var runID: String

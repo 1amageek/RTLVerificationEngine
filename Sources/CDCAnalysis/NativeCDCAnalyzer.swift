@@ -65,8 +65,7 @@ public struct NativeCDCAnalyzer: CDCAnalyzing {
             let diagnostics = analysis.hasUnresolvedClock ? [RTLDiagnostic(
                 severity: .error,
                 code: "CDC_CLOCK_DOMAIN_UNRESOLVED",
-                message: "At least one sequential process has no resolvable clock domain.",
-                suggestedActions: ["declare_clock_event", "add_clock_constraint"]
+                message: "At least one sequential process has no resolvable clock domain."
             )] : []
             return try await RTLVerificationExecutionSupport.finalize(
                 request: request,
@@ -118,8 +117,7 @@ public struct NativeCDCAnalyzer: CDCAnalyzing {
                         severity: .error,
                         code: "CDC_CLOCK_UNCONSTRAINED",
                         message: "The inferred clock is not declared in the supplied timing constraints.",
-                        entity: "\(module.name).\(clock)",
-                        suggestedActions: ["declare_clock_in_sdc", "verify_clock_source"]
+                        entity: "\(module.name).\(clock)"
                     ))
                 }
                 for stage in candidates where stage.processIndex == processIndex {
@@ -139,8 +137,7 @@ public struct NativeCDCAnalyzer: CDCAnalyzing {
                                 severity: .info,
                                 code: "CDC_SYNCHRONIZER_RECOGNIZED",
                                 message: "A two-stage destination-domain synchronizer pattern was recognized.",
-                                entity: "\(module.name).\(target)",
-                                suggestedActions: ["retain_synchronizer_structure"]
+                                entity: "\(module.name).\(target)"
                             ))
                         } else {
                             findings.append(RTLVerificationFinding(
@@ -148,8 +145,7 @@ public struct NativeCDCAnalyzer: CDCAnalyzing {
                                 code: isExternal ? "CDC_ASYNCHRONOUS_INPUT" : "CDC_UNSAFE_CROSSING",
                                 message: isExternal ? "An asynchronous signal enters a clock domain without a recognized synchronizer." : "A signal crosses clock domains without a recognized synchronizer.",
                                 entity: "\(module.name).\(target)",
-                                location: RTLVerificationExecutionSupport.sourceLocation(assignment.source),
-                                suggestedActions: ["add_two_stage_synchronizer", "declare_clock_domain"]
+                                location: RTLVerificationExecutionSupport.sourceLocation(assignment.source)
                             ))
                         }
                     }
@@ -166,8 +162,7 @@ public struct NativeCDCAnalyzer: CDCAnalyzing {
                         severity: .error,
                         code: "CDC_RECONVERGENCE",
                         message: "Multiple asynchronous sources reconverge in one destination clock domain.",
-                        entity: "\(module.name).\(destinationClock)",
-                        suggestedActions: ["synchronize_sources_independently", "avoid_reconvergence"]
+                        entity: "\(module.name).\(destinationClock)"
                     ))
                 }
             }

@@ -19,22 +19,22 @@ public enum RTLVerificationExecutionSupport {
             actions = ["correct_request"]
         case .artifactReadFailed:
             code = "RTL_INPUT_ARTIFACT_UNAVAILABLE"
-            actions = ["verify_artifact_path", "verify_artifact_digest"]
+            actions = ["correct_input_artifact"]
         case .artifactWriteFailed:
             code = "RTL_OUTPUT_ARTIFACT_WRITE_FAILED"
-            actions = ["inspect_output_directory", "retry_run"]
+            actions = []
         case .parserFailed:
             code = "RTL_PARSE_FAILED"
-            actions = ["fix_source_syntax", "select_supported_language_subset"]
+            actions = ["correct_design_input"]
         case .constraintFailed:
             code = "RTL_CONSTRAINT_PARSE_FAILED"
-            actions = ["fix_sdc_constraints", "verify_constraint_mode", "retry_run"]
+            actions = ["correct_sdc_constraints"]
         case .invalidArtifact:
             code = "RTL_ARTIFACT_INVALID"
-            actions = ["regenerate_artifact", "verify_schema_version"]
+            actions = ["correct_input_artifact"]
         case .externalToolFailed:
             code = "RTL_EXTERNAL_TOOL_FAILED"
-            actions = ["inspect_external_tool_log", "verify_tool_qualification", "retry_run"]
+            actions = []
         }
         return RTLDiagnostic(
             severity: status == .blocked ? .error : .error,
@@ -201,8 +201,7 @@ public enum RTLVerificationExecutionSupport {
             finalDiagnostics.append(RTLDiagnostic(
                 severity: .error,
                 code: "RTL_UNSUPPORTED_SEMANTICS",
-                message: "The requested analysis is blocked because the declared semantic coverage is insufficient.",
-                suggestedActions: ["reduce_unsupported_constructs", "select_qualified_external_backend"]
+                message: "The analysis is blocked: \(analysisResult.coverage.unsupportedConstructs.count) unsupported constructs exceed the policy limit maximumUnsupportedConstructs=\(request.policy.maximumUnsupportedConstructs)."
             ))
         }
         let provenance = try ExecutionProvenance(
@@ -238,7 +237,7 @@ public enum RTLVerificationExecutionSupport {
         artifactBindings.append(reportBinding)
 
         return try RTLVerificationResult(
-            schemaVersion: RTLVerificationRequest.currentSchemaVersion,
+            schemaVersion: RTLVerificationResult.currentSchemaVersion,
             runID: request.runID,
             status: status,
             diagnostics: finalDiagnostics,

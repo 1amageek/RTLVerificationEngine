@@ -31,11 +31,11 @@ Block structurally unsafe RTL and prove required equivalence relationships befor
 - Public execution surfaces are protocol-first, Sendable and dependency-injected.
 - Requests and payloads are Codable, Hashable and schema-versioned.
 - Inputs and outputs use immutable CircuiteFoundation `ArtifactReference` values.
-- Diagnostics contain a stable code, severity, affected entity and suggested actions.
+- Diagnostics contain a stable code, severity and affected entity. They name a correction only for supplied input that violates its own contract; see [SPEC.md](SPEC.md).
 - Unsupported semantics and missing prerequisites produce blocked results.
 - Native and external-tool backends conform to identical request and payload schemas.
 - Execution capability, corpus validation, oracle correlation, process qualification and release approval remain distinct.
-- Xcircuite owns flow construction, artifact persistence, qualification gates, repair loops, approval and resume.
+- Xcircuite owns flow construction, artifact persistence, qualification gates, approval records and resume.
 - The package never imports Xcircuite or circuit-studio.
 
 ## Required developer surfaces

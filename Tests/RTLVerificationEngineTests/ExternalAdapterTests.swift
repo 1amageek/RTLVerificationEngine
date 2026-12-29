@@ -690,7 +690,7 @@ struct ExternalEngineTests {
     ) throws -> RTLVerificationResult {
         let now = Date(timeIntervalSince1970: 1)
         return try RTLVerificationResult(
-            schemaVersion: RTLVerificationRequest.currentSchemaVersion,
+            schemaVersion: RTLVerificationResult.currentSchemaVersion,
             runID: request.runID,
             status: .completed,
             artifactBindings: artifactBindings,

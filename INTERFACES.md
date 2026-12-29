@@ -22,7 +22,7 @@ Requests carry a schema version, run ID, typed implementation/reference artifact
 
 `RTLVerificationOracleEvidenceBuilder` persists native and independent-oracle typed results plus an evidence JSON artifact, correlates their payloads, and returns `RTLVerificationOracleEvidenceBuildResult`. A mismatched correlation is retained as a non-auditable result so evidence maturity cannot advance while the failure remains reviewable.
 
-`RTLVerificationLintRuleCatalog` is the versioned repair contract for native lint findings. Each rule declares a stable code, severity, description and suggested actions; a catalog entry does not waive the finding or advance qualification.
+`RTLVerificationLintRuleCatalog` is the versioned definition of native lint findings. Each rule declares a stable code, severity, title and description; a catalog entry does not waive the finding or advance qualification.
 
 Corpus evaluation produces raw measurements and oracle correlation artifacts.
 Every retained reference uses Foundation digest and byte-count identity.

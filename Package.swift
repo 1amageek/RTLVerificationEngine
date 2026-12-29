@@ -8,11 +8,11 @@ let circuiteFoundationDependency: Package.Dependency = .package(
 
 let logicDesignDependency: Package.Dependency = .package(
     url: "https://github.com/1amageek/LogicDesign.git",
-    revision: "9fbffcb1dfbf37517dfc05aa0f37f53c6a5e7659"
+    revision: "2fa6809f5ae3228a87013299cc82f0964b440ce0"
 )
 
 let timingEngineDependency: Package.Dependency = .package(url: "https://github.com/1amageek/TimingEngine.git",
-    revision: "4989f964f1b77cabc89fc090252bb0f6388d4cd9"
+    revision: "47240713861b8711d1e15529139afd32ec3ac707"
 )
 
 let toolQualificationDependency: Package.Dependency = .package(
@@ -21,7 +21,7 @@ let toolQualificationDependency: Package.Dependency = .package(
 )
 
 let logicEngineDependency: Package.Dependency = .package(url: "https://github.com/1amageek/LogicEngine.git",
-    revision: "a72ed2accf3d3a6aac14003d722f3b4424ee1b5e"
+    revision: "ee9e0d1de4f09f86b1d8218b7f1c2fd6c346f15b"
 )
 
 let package = Package(

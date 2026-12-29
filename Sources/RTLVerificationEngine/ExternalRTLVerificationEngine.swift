@@ -36,16 +36,16 @@ public struct ExternalRTLVerificationEngine: RTLLintExecuting, CDCAnalyzing, RDC
             return try blockedResult(
                 request: request,
                 code: "RTL_EXTERNAL_ANALYSIS_UNSUPPORTED",
-                message: "External tool \(descriptor.toolID) does not declare support for \(request.analysis.rawValue).",
-                actions: ["select_supported_backend"]
+                message: "External tool \(descriptor.toolID) does not declare support for \(request.analysis.rawValue); declared analyses: \(descriptor.supportedAnalyses.map(\.rawValue).sorted().joined(separator: ", ")).",
+                actions: ["use_supported_analysis"]
             )
         }
         guard descriptor.supportedProofViews.contains(request.proofView) else {
             return try blockedResult(
                 request: request,
                 code: "RTL_EXTERNAL_PROOF_VIEW_UNSUPPORTED",
-                message: "External tool \(descriptor.toolID) does not declare support for proof view \(request.proofView.rawValue).",
-                actions: ["select_supported_proof_view", "select_qualified_solver"]
+                message: "External tool \(descriptor.toolID) does not declare support for proof view \(request.proofView.rawValue); declared proof views: \(descriptor.supportedProofViews.map(\.rawValue).sorted().joined(separator: ", ")).",
+                actions: ["use_supported_proof_view"]
             )
         }
         guard trustDecision.status == .eligible,
@@ -54,7 +54,7 @@ public struct ExternalRTLVerificationEngine: RTLLintExecuting, CDCAnalyzing, RDC
                 request: request,
                 code: "RTL_EXTERNAL_TOOL_TRUST_REJECTED",
                 message: "ToolQualification did not accept the external implementation for this operation.",
-                actions: ["evaluate_tool_qualification", "select_native_backend"]
+                actions: []
             )
         }
         guard descriptor.timeoutSeconds.isFinite, descriptor.timeoutSeconds > 0 else {
@@ -62,7 +62,7 @@ public struct ExternalRTLVerificationEngine: RTLLintExecuting, CDCAnalyzing, RDC
                 request: request,
                 code: "RTL_EXTERNAL_TIMEOUT_INVALID",
                 message: "The external tool timeout must be a finite value greater than zero.",
-                actions: ["correct_tool_timeout", "select_external_backend"]
+                actions: ["correct_tool_timeout"]
             )
         }
         let input = try RTLVerificationRequestDigest.encode(request)
@@ -92,7 +92,7 @@ public struct ExternalRTLVerificationEngine: RTLLintExecuting, CDCAnalyzing, RDC
                 request: request,
                 code: "RTL_EXTERNAL_TOOL_FAILED",
                 message: error.localizedDescription,
-                actions: ["inspect_external_tool_log", "retry_run"]
+                actions: []
             )
         }
         do {
@@ -172,6 +172,10 @@ public struct ExternalRTLVerificationEngine: RTLLintExecuting, CDCAnalyzing, RDC
                     }
                 }
             }
+            // The adapter cannot establish that a foreign action only corrects input.
+            for index in result.rtlDiagnostics.indices {
+                result.rtlDiagnostics[index].suggestedActions = []
+            }
             if request.analysis == .formalEquivalence,
                request.policy.requiredProof,
                !RTLVerificationExecutionSupport.proofSatisfiesView(status: result.payload.proofStatus,
@@ -181,8 +185,7 @@ public struct ExternalRTLVerificationEngine: RTLLintExecuting, CDCAnalyzing, RDC
                 result.rtlDiagnostics.append(RTLDiagnostic(
                     severity: .error,
                     code: "RTL_EXTERNAL_PROOF_UNPROVEN",
-                    message: "The external result did not prove the required equivalence relationship.",
-                    suggestedActions: ["inspect_counterexample", "run_qualified_solver"]
+                    message: "The external result did not prove the required equivalence relationship."
                 ))
             }
             return result
@@ -241,7 +244,7 @@ public struct ExternalRTLVerificationEngine: RTLLintExecuting, CDCAnalyzing, RDC
             assumptions: request.assumptions
         )
         return try RTLVerificationResult(
-            schemaVersion: RTLVerificationRequest.currentSchemaVersion,
+            schemaVersion: RTLVerificationResult.currentSchemaVersion,
             runID: request.runID,
             status: .blocked,
             diagnostics: [diagnostic],

@@ -95,16 +95,14 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
                 diagnostics.append(RTLDiagnostic(
                     severity: .error,
                     code: "RDC_RESET_DOMAIN_UNRESOLVED",
-                    message: "No reset domain could be inferred from the sequential RTL.",
-                    suggestedActions: ["declare_reset_event", "add_reset_constraint"]
+                    message: "No reset domain could be inferred from the sequential RTL."
                 ))
             }
             if analysis.hasUnresolvedClock {
                 diagnostics.append(RTLDiagnostic(
                     severity: .error,
                     code: "RDC_CLOCK_DOMAIN_UNRESOLVED",
-                    message: "At least one sequential reset process has no resolvable clock domain.",
-                    suggestedActions: ["declare_clock_event", "add_clock_constraint"]
+                    message: "At least one sequential reset process has no resolvable clock domain."
                 ))
             }
             return try await RTLVerificationExecutionSupport.finalize(
@@ -172,8 +170,7 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
                             severity: .error,
                             code: "RDC_CLOCK_UNCONSTRAINED",
                             message: "The inferred reset-process clock is not declared in the supplied timing constraints.",
-                            entity: "\(module.name).\(clock)",
-                            suggestedActions: ["declare_clock_in_sdc", "verify_clock_source"]
+                            entity: "\(module.name).\(clock)"
                         ))
                     }
                 } else {
@@ -186,8 +183,7 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
                         code: "RDC_RESET_MISSING",
                         message: "A sequential process has no recognized reset event.",
                         entity: "\(module.name).\(process.id)",
-                        location: RTLVerificationExecutionSupport.sourceLocation(process.source),
-                        suggestedActions: ["declare_reset_event", "document_resetless_state"]
+                        location: RTLVerificationExecutionSupport.sourceLocation(process.source)
                     ))
                 }
                 if resets.count > 1 {
@@ -195,8 +191,7 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
                         severity: .warning,
                         code: "RDC_MULTIPLE_RESET_EVENTS",
                         message: "A sequential process is sensitive to multiple reset signals.",
-                        entity: "\(module.name).\(process.id)",
-                        suggestedActions: ["define_reset_priority", "use_one_reset_domain"]
+                        entity: "\(module.name).\(process.id)"
                     ))
                 }
                 for reset in resets {
@@ -237,8 +232,7 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
                     severity: .error,
                     code: "RDC_UNSAFE_RESET_CROSSING",
                     message: "A reset signal is used by multiple clock domains without a recognized release synchronizer in every domain.",
-                    entity: reset,
-                    suggestedActions: ["synchronize_reset_release", "declare_reset_relationship"]
+                    entity: reset
                 ))
                 continue
             }
@@ -250,9 +244,8 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
                 findings.append(RTLVerificationFinding(
                     severity: .error,
                     code: "RDC_RESET_INTENT_REQUIRED",
-                    message: "Structurally synchronized cross-domain reset release requires artifact-bound reset waveform and canonical power-domain intent.",
-                    entity: reset,
-                    suggestedActions: ["attach_reset_intent", "attach_power_intent"]
+                    message: "The request supplies no reset intent for a structurally synchronized reset release across \(resetClocks.count) clock domains.",
+                    entity: reset
                 ))
                 continue
             }
@@ -267,8 +260,7 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
                         severity: .error,
                         code: "RDC_RESET_DOMAIN_INTENT_MISSING",
                         message: "Reset intent does not declare the inferred reset and clock domain.",
-                        entity: domainKey,
-                        suggestedActions: ["declare_reset_domain_intent"]
+                        entity: domainKey
                     ))
                     continue
                 }
@@ -278,8 +270,7 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
                         severity: .error,
                         code: "RDC_SYNCHRONOUS_ASSERTION_UNSUPPORTED",
                         message: "The native RDC backend cannot prove synchronous reset assertion semantics.",
-                        entity: domainKey,
-                        suggestedActions: ["select_temporal_rdc_backend"]
+                        entity: domainKey
                     ))
                     continue
                 }
@@ -291,9 +282,8 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
                     findings.append(RTLVerificationFinding(
                         severity: .error,
                         code: "RDC_RESET_POLARITY_MISMATCH",
-                        message: "Reset sensitivity does not match the declared active polarity.",
-                        entity: domainKey,
-                        suggestedActions: ["repair_reset_polarity", "repair_reset_intent"]
+                        message: "Reset intent declares \(domainIntent.polarity.rawValue) polarity but the RTL is sensitive to these reset edges: \(resetEventEdges[domainKey, default: []].map(\.rawValue).sorted().joined(separator: ", ")).",
+                        entity: domainKey
                     ))
                     continue
                 }
@@ -305,8 +295,7 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
                         severity: .error,
                         code: "RDC_RELEASE_STAGE_REQUIREMENT_UNMET",
                         message: "Reset release has \(actualStages) structural stages but intent requires \(domainIntent.minimumReleaseStages).",
-                        entity: domainKey,
-                        suggestedActions: ["add_reset_release_stages", "attach_qualified_reset_exception"]
+                        entity: domainKey
                     ))
                     continue
                 }
@@ -327,8 +316,7 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
                     severity: .error,
                     code: "RDC_SDC_EXCEPTION_NOT_RESET_WAIVER",
                     message: "An SDC \(exception.kind) path exception references a reset signal but cannot waive reset-domain safety.",
-                    entity: reset,
-                    suggestedActions: ["remove_reset_from_sdc_exception", "declare_typed_reset_exception"]
+                    entity: reset
                 ))
             }
         }
@@ -341,8 +329,7 @@ public struct NativeRDCAnalyzer: RDCAnalyzing {
                         severity: .error,
                         code: "RDC_RESET_INTENT_UNUSED",
                         message: "Reset intent contains a reset/clock domain that is absent from the canonical RTL.",
-                        entity: key,
-                        suggestedActions: ["remove_stale_reset_intent", "repair_rtl_reset_binding"]
+                        entity: key
                     ))
                 }
             }

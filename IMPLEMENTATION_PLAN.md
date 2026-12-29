@@ -6,7 +6,7 @@ The work is intentionally staged around trust boundaries. The first implementati
 
 1. Contract integrity and explicit evidence maturity (M0)
 2. Multi-file frontend, preprocessing policy, elaboration and provenance (M1)
-3. Versioned lint semantics and repair diagnostics (M2)
+3. Versioned lint semantics and diagnostics (M2)
 4. Constraint-aware CDC/RDC graphs (M3)
 5. RTL-to-gate/DFT proof views, assumptions and counterexamples (M4)
 6. Independent corpus and oracle correlation (M5)
@@ -17,7 +17,7 @@ The work is intentionally staged around trust boundaries. The first implementati
 ## Implemented native slice
 
 - Shared typed request, payload, finding, waiver, coverage, report and capability contracts.
-- Versioned native lint rule catalog with stable finding codes, severity and repair actions.
+- Versioned native lint rule catalog with stable finding codes, severity and descriptions.
 - Canonical `SystemVerilogFrontend` adapter into `LogicIR.RTLDesign`, with deterministic source-set preprocessing, generate expansion, connected hierarchy flattening and provenance mapping.
 - Multi-file implementation and reference source sets with deterministic defines, `ifdef`/`ifndef`/`elsif`/`else` conditional compilation, include resolution, include-cycle diagnostics and source provenance.
 - Native lint, CDC, RDC, canonical RTL structural comparison and direct current Runtime actual-cell proof consumption.

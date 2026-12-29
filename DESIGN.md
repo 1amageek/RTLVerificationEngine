@@ -6,13 +6,14 @@ Static RTL quality, clock/reset-domain analysis and formal equivalence contracts
 
 ## Responsibility boundary
 
-This package owns the schemas and engine protocols listed in its public products. It must remain usable without UI state and without the Xcircuite runtime.
+This package owns the schemas and engine protocols listed in its public products. It must remain usable without UI state and without the Xcircuite runtime. [SPEC.md](SPEC.md) defines what the caller decides and what this package returns.
 
 ## Non-responsibilities
 
 - Mutating RTL or mapped netlists
 - Functional waveform simulation
 - Scan insertion
+- Proposing design changes, backends, retries or next steps
 
 ## Dependency direction
 
